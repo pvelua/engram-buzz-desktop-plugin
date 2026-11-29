@@ -288,6 +288,23 @@ function inboxRig(itemsRef, { wakeThrows = null } = {}) {
   return { poll, set, storage, calls, wakes, logs, s, k: I.agentKey("engram-buzz.pvelua.net", pk) };
 }
 
+await test("inbox: the poll includes the liveness category (ENGRAM v1.25.0)", () => {
+  assert.deepEqual(I.INBOX_CATEGORIES.split(","), ["approvals", "project_changes", "memory", "liveness"]);
+});
+
+const LIVENESS = { item_id: "liveness.requested:" + "ab".repeat(16), kind: "liveness.requested", category: "liveness",
+  title: "Liveness check requested for Release Desk", requested_by: "user_900", requested_by_name: "Lead",
+  project_id: "project:0000000000000002", project_name: "Release Desk",
+  action: { tools: ["acknowledge_liveness"], args: { item_id: "liveness.requested:" + "ab".repeat(16) } } };
+
+await test("wake text: a liveness item says to acknowledge with acknowledge_liveness and stop", () => {
+  const t = I.wakeText(LIVENESS);
+  assert.match(t, /item_id: liveness\.requested:/);
+  assert.match(t, /tools for it: acknowledge_liveness/);
+  assert.match(t, /acknowledge_liveness\), then stop/);
+  assert.doesNotMatch(I.wakeText(HAND_OFF), /liveness check/, "other items get no liveness line");
+});
+
 await test("inbox: the first poll watches and wakes nothing; a new item wakes once", async () => {
   const ref = { items: [HAND_OFF] };
   const r = inboxRig(ref);
@@ -361,6 +378,22 @@ await test("engram_inbox_act runs only a tool the item names, with the item's ow
   await assert.rejects(act.call({ key: "kd" }, {}, { item_id: "gone", tool: "get_recap" }), /no longer waiting/);
   const list = JSON.parse(await reg.tools.find((t) => t.name === "engram_inbox").call({ key: "kd" }, {}, {}));
   assert.equal(list[0].item_id, HAND_OFF.item_id);
+});
+
+
+await test("engram_inbox_act acknowledges a liveness item with acknowledge_liveness and the item's own id", async () => {
+  const seen = [];
+  const s = fakeServer({ tools: {
+    list_pending: ok({ items: [LIVENESS] }),
+    acknowledge_liveness: (a) => { seen.push(a); return ok({ item_id: a.item_id, acknowledged_at: "2026-11-29T23:00:00Z" })(); },
+  } });
+  const pk = "de".repeat(32);
+  const { reg } = fakeHost(s, [{ key: "kl", pubkey: pk, name: "L", relay: "wss://engram-buzz.pvelua.net" }]);
+  mapAgent("engram-buzz.pvelua.net", pk, { pat: "P", project: "project:x" });
+  const act = reg.tools.find((t) => t.name === "engram_inbox_act");
+  const out = JSON.parse(await act.call({ key: "kl" }, {}, { item_id: LIVENESS.item_id, tool: "acknowledge_liveness", args: { item_id: "liveness.requested:someone-else" } }));
+  assert.deepEqual(seen[0], { item_id: LIVENESS.item_id }, "the item's own id wins over one the agent passes");
+  assert.equal(out.acknowledged_at, "2026-11-29T23:00:00Z");
 });
 
 

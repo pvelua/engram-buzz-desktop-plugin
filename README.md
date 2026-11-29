@@ -28,6 +28,9 @@ step by step.
 
 - **Wake-ups.** Once a minute the plug-in checks each mapped agent's ENGRAM inbox. A new item (a hand-off, an
   approval, a project change) wakes the agent in the channel bound to its project.
+- **Liveness checks** (with ENGRAM v1.25.0 or later): ENGRAM's **Test agents** reaches a Desktop agent through its
+  inbox, because a Desktop agent has no Chat Key for a relay mention. The plug-in wakes the agent, which acknowledges
+  with `acknowledge_liveness` through `engram_inbox_act`; Test agents reports *answered via inbox*.
 - **One standing instruction** for mapped agents: load your skill first on every new task.
 
 An agent with no mapping gets *"This agent has no ENGRAM identity yet. Ask its owner to add it in Settings →
