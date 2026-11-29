@@ -277,7 +277,9 @@ function skillText(r) {
 
 const POLL_MS = 60000;
 const FIRST_POLL_MS = 15000;
-const INBOX_CATEGORIES = "approvals,project_changes,memory"; // knowledge_gaps are not part of the Inbox total
+// knowledge_gaps are not part of the Inbox total. `liveness` (ENGRAM v1.25.0): Test agents' check for an agent with no
+// Chat Key. An ENGRAM that does not know a category ignores it, so the list is safe on older servers.
+const INBOX_CATEGORIES = "approvals,project_changes,memory,liveness";
 const MAX_WAKES_PER_POLL = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -292,6 +294,10 @@ function wakeText(item) {
   if (item.project_name || item.project_id) lines.push("project: " + (item.project_name ?? item.project_id));
   const tools = item.action?.tools ?? [];
   if (tools.length) lines.push("tools for it: " + tools.join(", "));
+  if (item.kind === "liveness.requested") {
+    lines.push("This is a liveness check from ENGRAM's Test agents. Acknowledge it now with engram_inbox_act " +
+      "(tool acknowledge_liveness), then stop: no reply in the channel, no other work.");
+  }
   return lines.join("\n");
 }
 
