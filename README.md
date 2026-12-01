@@ -28,6 +28,9 @@ step by step.
 
 - **Wake-ups.** Once a minute the plug-in checks each mapped agent's ENGRAM inbox. A new item (a hand-off, an
   approval, a project change) wakes the agent in the channel bound to its project.
+- **Approved skills only** (with ENGRAM v1.25.1 or later, once an administrator turns approved-only on): an agent whose
+  assigned skill is still waiting for approval is told so by name, and does no work in a project that requires a skill.
+  A skill version ENGRAM serves that is not the approved one is refused rather than followed.
 - **Liveness checks** (with ENGRAM v1.25.0 or later): ENGRAM's **Test agents** reaches a Desktop agent through its
   inbox, because a Desktop agent has no Chat Key for a relay mention. The plug-in wakes the agent, which acknowledges
   with `acknowledge_liveness` through `engram_inbox_act`; Test agents reports *answered via inbox*.
