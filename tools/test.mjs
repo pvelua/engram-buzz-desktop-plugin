@@ -198,6 +198,30 @@ await test("skillText: assigned returns the composed body and passes on unreadab
   assert.match(t, /desktop-tester/); assert.match(t, /# Body/); assert.match(t, /incomplete skill/); assert.match(t, /missing-part/);
 });
 
+await test("skillText: awaiting_approval names the skill, refuses when required, carries on when not (seam v1.20)", () => {
+  const waiting = { status: "awaiting_approval", skill: { name: "trailhead-api-builder" }, approval: { status: "awaiting", approved_version_id: null, serving: "approved" } };
+  const req = I.skillText({ ...waiting, require_assigned_skill: true });
+  assert.match(req, /trailhead-api-builder/); assert.match(req, /waiting for approval/); assert.match(req, /Do not take on tasks/);
+  const opt = I.skillText({ ...waiting, require_assigned_skill: false });
+  assert.match(opt, /waiting for approval/); assert.match(opt, /Carry on normally/);
+  assert.doesNotMatch(opt, /unexpected skill answer/, "no longer the unknown-status fallback");
+});
+
+await test("skillText: under serving approved, a root other than the approved version is refused, not followed", () => {
+  const body = (served, approved, serving) => ({ status: "assigned", skill: { name: "desktop-tester", version_id: served }, composed_markdown: "# Body",
+    approval: { status: "approved", approved_version_id: approved, serving } });
+  assert.match(I.skillText(body("v2", "v2", "approved")), /# Body/, "served == approved: followed");
+  const bad = I.skillText(body("v3", "v2", "approved"));
+  assert.doesNotMatch(bad, /# Body/, "the unapproved body is never shown"); assert.match(bad, /not the approved one/);
+  assert.match(I.skillText(body("v3", "v2", "head")), /# Body/, "serving head: install as today");
+  assert.match(I.skillText({ status: "assigned", skill: { version_id: "v3" }, composed_markdown: "# Body", approval: { approved_version_id: "v2" } }), /# Body/, "an ENGRAM older than v1.20 sends no serving");
+});
+
+await test("skillText: an unapproved part is named as not approved yet", () => {
+  const t = I.skillText({ status: "assigned", root: { name: "r" }, composed_markdown: "# B", unreadable_parts: [{ skill_id: "63b76ee0", reason: "not_approved" }], name_collisions: [] });
+  assert.match(t, /63b76ee0, not approved yet/); assert.match(t, /incomplete skill/);
+});
+
 await test("skillText: no_skill_assigned and skills_disabled mean carry on; disabled says do not announce", () => {
   assert.match(I.skillText({ status: "no_skill_assigned", require_assigned_skill: false }), /Carry on normally/);
   assert.match(I.skillText({ status: "no_skill_assigned", require_assigned_skill: true }), /Do not take on tasks/);

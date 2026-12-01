@@ -246,14 +246,29 @@ const INSTRUCTION = [
   "Inbox: a plugin-wake from the ENGRAM plug-in means an ENGRAM item is waiting on you (a hand-off, an approval, a project change). Act on it with engram_inbox_act using the tools it names. Report what you did in that channel, in one message; if it needs your owner's decision, say so and stop.",
 ].join("\n");
 
+// ENGRAM's approved-only skills (seam contract v1.20): with `approval.serving === "approved"` ENGRAM serves only the
+// approved version, so a different `skill.version_id` is an ENGRAM defect, refused rather than followed. With
+// "head", or no `serving` (an older ENGRAM), there is nothing to check. The root only: no part set is sent.
+function servedNotApproved(r) {
+  const a = r?.approval;
+  if (a?.serving !== "approved") return null;
+  const served = r?.skill?.version_id ?? null;
+  const approved = a.approved_version_id ?? null;
+  return served && served === approved ? null : { served, approved };
+}
+
 // Turn a get_assigned_skill result into what the agent reads.
 function skillText(r) {
   const status = r?.status;
+  if (status === "assigned" && servedNotApproved(r)) {
+    return "ENGRAM sent a version of your assigned skill that is not the approved one, so do not follow it. " +
+      "Do not take on tasks in this project; tell your owner that ENGRAM served an unapproved skill version.";
+  }
   if (status === "assigned") {
     const notes = [];
     const unreadable = r.unreadable_parts ?? [];
     const collisions = r.name_collisions ?? [];
-    if (unreadable.length) notes.push("WARNING: part of this skill could not be read (" + unreadable.map((u) => u?.name ?? u?.skill_id ?? JSON.stringify(u)).join(", ") + "). You are running under an incomplete skill; say so if it matters to the task.");
+    if (unreadable.length) notes.push("WARNING: part of this skill could not be delivered (" + unreadable.map((u) => (u?.name ?? u?.skill_id ?? JSON.stringify(u)) + (u?.reason === "not_approved" ? ", not approved yet" : "")).join("; ") + "). You are running under an incomplete skill; say so if it matters to the task.");
     if (collisions.length) notes.push("Note: some included skills share a name (" + collisions.map((c) => c?.name ?? JSON.stringify(c)).join(", ") + ").");
     const name = r.root?.name ?? r.skill?.name ?? r.name ?? null;
     const lines = ["Your assigned ENGRAM skill" + (name ? ": " + name : "") + ". Follow it.", ...notes];
@@ -264,6 +279,12 @@ function skillText(r) {
   if (status === "no_skill_assigned") {
     if (r.require_assigned_skill === true) return "No ENGRAM skill is assigned to you in this project, and this project requires one. Do not take on tasks here; tell your owner that a skill needs assigning in ENGRAM.";
     return "No ENGRAM skill is assigned to you in this project. Carry on normally.";
+  }
+  if (status === "awaiting_approval") {
+    // Seam v1.20: a skill is assigned but has no approved version in this project, so ENGRAM serves nothing.
+    const name = r.skill?.name ?? "your assigned skill";
+    if (r.require_assigned_skill === true) return "Your ENGRAM skill for this project (" + name + ") is waiting for approval, and this project requires an approved skill. Do not take on tasks here; tell your owner that " + name + " needs approving in ENGRAM.";
+    return "Your ENGRAM skill for this project (" + name + ") is waiting for approval, so you have no assigned skill yet. Carry on normally.";
   }
   if (status === "skills_disabled") return "Skills are disabled for this project. Carry on normally, and do not mention this in the channel.";
   return "ENGRAM returned an unexpected skill answer (status " + JSON.stringify(status ?? null) + "). Carry on normally.";
@@ -589,7 +610,7 @@ export function apply(ctx) {
     async call(client, context) {
       taskStart.set(placeKey(client, context), Date.now());
       const r = await engram(client, "get_assigned_skill", (m) => ({ project: projectOf(m) }));
-      if (r?.status === "assigned") traceFor(placeKey(client, context)).skill = await skillRef(r);
+      if (r?.status === "assigned" && !servedNotApproved(r)) traceFor(placeKey(client, context)).skill = await skillRef(r);
       return skillText(r);
     },
   });
@@ -943,4 +964,4 @@ export function apply(ctx) {
   });
 }
 
-apply.internals = { boundChannel, makeChannelResolver, summarizeResult, rawMaterial, skillRef, turnRecord, HARNESS, makePoller, wakeText, INBOX_CATEGORIES, UUID, POLL_MS, skillText, INSTRUCTION, loadStore, saveStore, migrateV1, originFor, hostOf, agentKey, errorCode, parseBody, createClient, judgeWhoami, callerFor, NO_IDENTITY, noOrigin, ORIGINS, DEFAULTS, STORE, STORE_V1 };
+apply.internals = { boundChannel, makeChannelResolver, summarizeResult, rawMaterial, skillRef, turnRecord, HARNESS, makePoller, wakeText, INBOX_CATEGORIES, UUID, POLL_MS, skillText, servedNotApproved, INSTRUCTION, loadStore, saveStore, migrateV1, originFor, hostOf, agentKey, errorCode, parseBody, createClient, judgeWhoami, callerFor, NO_IDENTITY, noOrigin, ORIGINS, DEFAULTS, STORE, STORE_V1 };
