@@ -17,7 +17,7 @@ const endpoint = (origin) => origin + "/mcp/"; // trailing slash required: /mcp 
 const PROTOCOL = "2025-11-25";
 const STORE = "pvelua.engram.v2";
 const STORE_V1 = "pvelua.engram.mappings.v1"; // { <pubkey>: {pat, project} }, before mappings were per community
-const CLIENT = { name: "pvelua.engram", version: "0.2.0" };
+const CLIENT = { name: "pvelua.engram", version: "0.3.0" };
 const NO_IDENTITY = "This agent has no ENGRAM identity yet. Ask its owner to add it in Settings → ENGRAM.";
 const noOrigin = (host) => "This agent's community (" + (host || "unknown") + ") has no ENGRAM address. Ask its owner to set one in Settings → ENGRAM.";
 

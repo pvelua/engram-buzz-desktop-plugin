@@ -419,9 +419,9 @@ blank and press **Test** on each agent.
 ![Scout's ENGRAM card after Test: the override is blank, and wake-ups go to #release-desk, the project's bound channel.](screenshots/d2-card-wakeups-in-release-desk.png)
 *Scout's ENGRAM card after Test: the override is blank, and wake-ups go to #release-desk, the project's bound channel.*
 
-> ℹ️ ENGRAM's **Test agents** cannot reach Scout, Writer or Reviewer. They have no chat key in ENGRAM, so ENGRAM sends
-> them no liveness check, and a Desktop agent would not answer one anyway. That is expected, and it does not affect
-> the plug-in's wake-ups.
+> ℹ️ ENGRAM's **Test agents** checks Scout, Writer and Reviewer through their ENGRAM inbox, because they have no chat
+> key. The plug-in wakes each one to acknowledge, and about a minute after the press ENGRAM reports *answered via
+> inbox* with the time it took. The agents post nothing in the channel. This needs plug-in v0.3.0 and Buzz Desktop open.
 
 #### D3. Teach Scout to hand off
 
